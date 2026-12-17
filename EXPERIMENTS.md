@@ -7,7 +7,7 @@ Fill these in once you run the official reference generators locally:
 
 | Task | `Q` (qubits) | `T` (Toffolis) | Extra | Reference Cost (`cost_ref`) |
 |---|---:|---:|---|---:|
-| `invsqrt` | — | — | T gates: — | — |
+| `invsqrt` | 260 | 7,735 | T gates: 1, rots: 37, T-eq: 7,971.63 | ~2,072,623 *(65k smoke)* |
 | `dqi` | — | — | `eps_plus`: — | — |
 | `dfthcsos` | — | — | `lambda_eff`: — | — |
 
@@ -15,7 +15,8 @@ Fill these in once you run the official reference generators locally:
 
 | ID | Date | Commit | Hypothesis / Change | `Q` | `T` | T gates | Cost | vs Ref | Verified? | Notes |
 |---|---|---|---|---:|---:|---:|---:|---:|---|---|
-| `inv-000` | — | — | Official reference baseline | — | — | — | — | 1.00× | — | — |
+| `inv-000` | 2026-12-17 | `73ea124` | Official reference baseline (`nr_reference_circuit.py`) | 260 | 7,735 | 1 (+37 rots) | 2,072,623 | 1.00× | 65k PASS | SHA-256 matches `sample_submission/invsqrt.kmb`; max rel err `2^-25.07` |
+| `inv-001` | 2026-12-17 | HEAD | Cheb cubics + `(14,17,27,27,27)` + free `c3` + lazy alloc + pebble `horner` & `square` | 164 | 9,653 | 1 (+35 rots) | 1,624,656 | 1.28× | Full 3.13M PASS | 35.2s; deterministic; worst err `95.2%` tol at `x=908713` |
 
 ## `dqi` Experiments (`cost = R(eps_plus) * Q^2 * T`)
 

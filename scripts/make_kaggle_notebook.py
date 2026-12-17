@@ -1,0 +1,114 @@
+"""Generate a self-contained, Apache-2.0 Kaggle notebook for `inv-001` submission."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def md_cell(text: str) -> dict:
+    return {
+        "cell_type": "markdown",
+        "metadata": {},
+        "source": text.splitlines(keepends=True),
+    }
+
+
+def code_cell(code: str) -> dict:
+    return {
+        "cell_type": "code",
+        "execution_count": None,
+        "metadata": {},
+        "outputs": [],
+        "source": code.splitlines(keepends=True),
+    }
+
+
+def main() -> None:
+    search_src = (ROOT / "src" / "invsqrt" / "search.py").read_text()
+    gen_src = (ROOT / "src" / "invsqrt" / "generator.py").read_text()
+    cfg_src = (ROOT / "src" / "invsqrt" / "best_inv001.json").read_text().strip()
+
+    # Keep notebook imports self-contained (strip `from src.invsqrt.search import InvSqrtConfig`)
+    gen_inline = gen_src.replace("from src.invsqrt.search import InvSqrtConfig\n", "")
+
+    cells = [
+        md_cell(
+            "# Google Quantum AI — VQCC: `inv-001` Submission (Apache-2.0)\n\n"
+            "Self-contained, reproducible generator for **Benchmark I (`invsqrt`)**:\n"
+            "- Fits 4-interval Chebyshev-node cubic polynomials (`fit_chebyshev_cubics`).\n"
+            "- Uses tightened bit widths `(delta=14, coef=17, square=27, product=27, result=27)`.\n"
+            "- Frees `c3` immediately via Clifford uncomputation, allocates registers lazily, "
+            "and applies Bennett pebbling to Horner intermediates and `square` (`Q: 260 -> 164`).\n"
+            "- Keeps official reference `dqi.kmb` and `dfthcsos/` for the other two tasks.\n"
+            "- Licensed under **Apache-2.0** (compatible with Discussion #768065).\n"
+        ),
+        code_cell(
+            "import json, os, shutil, sys, time, zipfile\n"
+            "from pathlib import Path\n\n"
+            "DATA_DIR = Path('/kaggle/input/google-verifiable-quantum-circuit-compilation')\n"
+            "if not DATA_DIR.exists():\n"
+            "    DATA_DIR = Path('data')  # fallback for local execution\n"
+            "sys.path.insert(0, str(DATA_DIR / 'kickmix'))\n"
+            "sys.path.insert(0, str(DATA_DIR / 'verifiers'))\n\n"
+            "import kickmix as km\n"
+            "print('DATA_DIR:', DATA_DIR, '| kickmix loaded OK')\n"
+        ),
+        code_cell(search_src),
+        code_cell(gen_inline),
+        code_cell(
+            f"CFG_DICT = json.loads({json.dumps(cfg_src)})\n"
+            "cfg = InvSqrtConfig.from_dict(CFG_DICT)\n"
+            "# Recompute Chebyshev table directly from fit_chebyshev_cubics and verify exact match\n"
+            "assert cfg.table == fit_chebyshev_cubics(cfg.coef_bits), 'Chebyshev table mismatch'\n\n"
+            "t0 = time.perf_counter()\n"
+            "circuit = build_invsqrt_circuit(10, cfg)\n"
+            "out_kmb = Path('/kaggle/working/invsqrt.kmb') if Path('/kaggle/working').exists() else Path('build/invsqrt_nb.kmb')\n"
+            "out_kmb.parent.mkdir(parents=True, exist_ok=True)\n"
+            "circuit.to_file(str(out_kmb), format='kmb')\n"
+            "st = circuit.operation_statistics()\n"
+            "print(f'Built {out_kmb} in {time.perf_counter()-t0:.2f}s: Q={circuit.num_qubits}, T={st.num_toffoli_like:,}, rots={st.num_z_pow(min_clifford_hierarchy_level=4)}')\n"
+        ),
+        code_cell(
+            "# Verify against the official verifier (65,536-shot fast check; increase max_x / shots_per_x for deeper checks)\n"
+            "import dataclasses\n"
+            "from invsqrt.verify_submission_invsqrt import ProblemSpecInvSqrt, verify\n\n"
+            "spec = dataclasses.replace(ProblemSpecInvSqrt.for_n_p(10, shots_per_x=1), max_x=65536)\n"
+            "res = verify(km.Circuit.from_file(str(out_kmb)), spec, batch_size=256)\n"
+            "print(json.dumps(res, indent=2))\n"
+        ),
+        code_cell(
+            "# Package submission.zip directly from Kaggle input (no 865 MB upload needed!)\n"
+            "sample = DATA_DIR / 'sample_submission'\n"
+            "sub_zip = out_kmb.parent / 'submission.zip'\n"
+            "t0 = time.perf_counter()\n"
+            "with zipfile.ZipFile(sub_zip, 'w', compression=zipfile.ZIP_STORED) as zf:\n"
+            "    zf.write(out_kmb, arcname='invsqrt.kmb', compress_type=zipfile.ZIP_DEFLATED)\n"
+            "    zf.write(sample / 'dqi.kmb', arcname='dqi.kmb', compress_type=zipfile.ZIP_STORED)\n"
+            "    dft_dir = sample / 'dfthcsos'\n"
+            "    for p in sorted(dft_dir.iterdir()):\n"
+            "        if p.is_file():\n"
+            "            zf.write(p, arcname=f'dfthcsos/{p.name}', compress_type=zipfile.ZIP_STORED)\n"
+            "print(f'Wrote {sub_zip} ({sub_zip.stat().st_size / 1024**2:.1f} MB) in {time.perf_counter()-t0:.1f}s')\n"
+        ),
+    ]
+
+    nb = {
+        "cells": cells,
+        "metadata": {
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python", "version": "3.12"},
+        },
+        "nbformat": 4,
+        "nbformat_minor": 4,
+    }
+    out_nb = ROOT / "notebooks" / "vqcc_inv001_submit.ipynb"
+    out_nb.parent.mkdir(parents=True, exist_ok=True)
+    out_nb.write_text(json.dumps(nb, indent=1) + "\n")
+    print(f"Wrote {out_nb} ({out_nb.stat().st_size:,} bytes)")
+
+
+if __name__ == "__main__":
+    main()

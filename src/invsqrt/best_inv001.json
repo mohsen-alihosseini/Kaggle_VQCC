@@ -1,0 +1,37 @@
+{
+  "delta_bits": 14,
+  "coef_bits": 17,
+  "square_bits": 27,
+  "product_bits": 27,
+  "result_bits": 27,
+  "table": [
+    [
+      131064,
+      65011,
+      43506,
+      19367
+    ],
+    [
+      107018,
+      35567,
+      16719,
+      5872
+    ],
+    [
+      92676,
+      22985,
+      7691,
+      1712
+    ],
+    [
+      75673,
+      12575,
+      2956,
+      519
+    ]
+  ],
+  "free_c3_early": true,
+  "lazy_alloc": true,
+  "pebble_square": true,
+  "pebble_horner": true
+}
