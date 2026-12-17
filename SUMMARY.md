@@ -1,0 +1,54 @@
+# Project Summary — Verifiable Quantum Circuit Compilation (VQCC)
+
+This repository documents an Apache-2.0, fully reproducible solution workflow for the [Google Quantum AI – Verifiable Quantum Circuit Compilation](https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation) Kaggle competition.
+
+## Problem & Metric
+The competition evaluates compressed, fault-tolerant quantum subroutines across three benchmarks (`invsqrt`, `dqi`, `dfthcsos`), scored by the geometric mean of baseline-to-submission cost improvement:
+
+$$\text{Score} = \left(\prod_{b=1}^{3} \frac{\text{cost}_b^{\text{ref}}}{\text{cost}_b}\right)^{1/3}$$
+
+All work here currently focuses on **Benchmark I (`invsqrt` — Fusion Energy)**:
+- **Task:** For every integer $x \in [1, 3\,133\,452]$ (22 qubits), apply the phase $\exp(2\pi i / \sqrt{x})$ with relative error strictly below $2^{-24}$, restore `x`, and return all scratch qubits to $|0\rangle$.
+- **Cost (lower is better):** $Q \times (\text{Toffolis} + T / 4)$, where $Q$ is peak qubit count and $T$ includes `Z_POW` rotation synthesis cost (`0.56 log₂(1/ε) + 5.3` T gates each).
+- **Reproducibility (Discussion #768065):** Every submitted `.kmb` / `.kmx` circuit is deterministically generated from Apache-2.0 Python source code, accompanied by the exact search scripts that discovered any tuned parameters.
+
+## Verified Progress (`invsqrt`)
+
+| Run | Method | `Q` | Toffolis | `Teq` | Cost (`Q × C`) | vs. Ref | Verification |
+|---|---|---:|---:|---:|---:|---:|---|
+| `inv-000` | Official Newton–Raphson reference | 260 | 7,735 | 7,971.6 | ~2,072,623 | 1.00× | Matches sample SHA-256 |
+| `inv-001` | Chebyshev cubics + tight widths + early `c3` free + pebbling | 164 | 9,653 | 9,906.4 | 1,624,656 | 1.28× | Full 3.13M `PASS` · Kaggle v3 |
+| **`inv-002`** | **+ Horner offsets + `bias_sq=1` + signed `bias_z=-14` + `(11,16,27,28,28)`** | **166** | **8,833** | **9,098.1** | **1,510,285** | **1.37×** | **Full 3.13M `PASS` · Kaggle v4** |
+
+### Key Ideas Behind the Gains
+1. **Scale-invariant fixed-point search (`src/invsqrt/search.py`):** After normalizing $x$ by leading zero pairs, relative error depends only on the `2,350,089` unique normalized values `x_norm`, letting us screen thousands of bit-width configs in seconds.
+2. **Chebyshev-node cubics & register lifetime optimization (`src/invsqrt/generator.py`):**
+   - Replaced the baseline's coefficients with 4-interval Chebyshev-node cubics.
+   - Immediately uncomputed and freed `c3` right after Horner step 1 using pure-Clifford gates (`0` extra Toffolis).
+   - Allocated registers lazily so `y1`'s denormalization extension reuses `scratch` qubits (`0` overlap).
+   - Applied Bennett pebbling to Horner intermediates (`c1`, `c2`) and `square`, trading modest extra Toffolis for a **−37% drop in peak qubits** (`260 → 164`).
+3. **Zero-Toffoli rounding bias & Newton–Raphson centering (`src/invsqrt/search_bias.py`):**
+   - Folded downward-truncation offsets into the Horner polynomial coefficients and initialized `square` with `bias_sq = 1` via free Clifford `X` gates.
+   - Because Newton–Raphson's error (`−1.5 · err_y0²`) is strictly negative, folded a **signed** `bias_z = -14` directly into `_correct`'s two's-complement constant `(3 << wz) + 1 - bias_z` (**0 extra gates, 0 extra qubits**). This acts as a multiplicative relative-error shift, shrinking `wc` from `17 → 16` and `d` from `14 → 11` and cutting Toffolis by `−820` vs. `inv-001`.
+4. **Zero-upload Kaggle pipeline (`scripts/make_kaggle_notebook.py`):** Builds a self-contained Jupyter notebook that loads Kaggle's official `kickmix.so`, regenerates `invsqrt.kmb` with identical SHA-256 across Python 3.12 (local) and Python 3.13 (Kaggle), verifies it, and bundles `submission.zip` directly with `/kaggle/input/.../sample_submission/` (`dqi.kmb` + `dfthcsos/`).
+
+## Quick Reproduce
+
+```bash
+# 1. Activate environment (after installing dependencies from pyproject.toml)
+source .venv/bin/activate
+
+# 2. Build & verify inv-002 deterministically
+python -m src.invsqrt.generator --config src/invsqrt/best_inv002.json --out build/invsqrt_002.kmb
+python scripts/fast_verify_invsqrt.py build/invsqrt_002.kmb
+
+# 3. Generate self-contained Kaggle submission notebook
+python scripts/make_kaggle_notebook.py --config src/invsqrt/best_inv002.json --out notebooks/vqcc_inv002_submit.ipynb
+```
+
+For detailed metrics, SHA-256 hashes, and submission tracking, see [EXPERIMENTS.md](EXPERIMENTS.md). For setup and Discussion #768065 compliance checks, see [README.md](README.md).
+
+## Roadmap
+- **`inv-003`:** Replace the 3-step cubic Horner stage with a QROM lookup (`kickmix` `init_lookup` / `del_lookup`) + Newton–Raphson or piecewise linear interpolation.
+- **Full verification:** Run the official verifier with `--shots-per-x 64` (200M shots) on final candidates and regenerate `dqi` / `dfthcsos` via official reference scripts before final submission.
+- **Other benchmarks / teaming:** Explore `dfthcsos` and `dqi`, and optionally merge with specialists before **Jan 13, 2027** (final deadline **Jan 20, 2027**).

@@ -2,6 +2,8 @@
 
 Workspace for [Google Quantum AI – Verifiable Quantum Circuit Compilation](https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation).
 
+See [SUMMARY.md](SUMMARY.md) for a concise overview of the approach and results, and [EXPERIMENTS.md](EXPERIMENTS.md) for the full experiment log.
+
 - **Entry & team merger deadline:** Jan 13, 2027 (11:59 PM UTC)
 - **Final submission deadline:** Jan 20, 2027 (11:59 PM UTC)
 - **Strategy:** Focus deeply on one primary task (starting with `invsqrt`) for maximum learning and a realistic shot at a single-task prize (\$10,000), keeping the other two tasks on official reference generators until ready to optimize or team up.
