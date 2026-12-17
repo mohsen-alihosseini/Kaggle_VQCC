@@ -35,3 +35,4 @@ Fill these in once you run the official reference generators locally:
 | Sub ID | Date | `invsqrt` | `dqi` | `dfthcsos` | Local Score | Public LB | Prize-Eligible? |
 |---|---|---|---|---|---:|---:|---|
 | `sub-000` | — | `inv-000` | `dqi-000` | `dft-000` | — | — | Yes |
+| `sub-001` | 2026-12-18 | `inv-001` | `dqi-000` | `dft-000` | ~1.085× est. | Pending | Yes (v3, SHA `4b2b84d0…7236`) |
