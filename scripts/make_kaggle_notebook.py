@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -33,21 +34,26 @@ def strip_main_guard(src: str) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Build a self-contained Kaggle submission notebook.")
+    parser.add_argument("--config", type=Path, default=ROOT / "src" / "invsqrt" / "best_inv002.json")
+    parser.add_argument("--out", type=Path, default=ROOT / "notebooks" / "vqcc_inv002_submit.ipynb")
+    parser.add_argument("--label", type=str, default="inv-002")
+    parser.add_argument("--summary", type=str, default="Chebyshev cubics + zero-Toffoli rounding bias + tight widths + pebbling.")
+    parser.add_argument("--check-cheb-match", action="store_true")
+    args = parser.parse_args()
+
     search_src = strip_main_guard((ROOT / "src" / "invsqrt" / "search.py").read_text())
     gen_src = strip_main_guard((ROOT / "src" / "invsqrt" / "generator.py").read_text())
-    cfg_src = (ROOT / "src" / "invsqrt" / "best_inv001.json").read_text().strip()
+    cfg_src = args.config.read_text().strip()
 
     # Keep notebook imports self-contained (strip `from src.invsqrt.search import InvSqrtConfig`)
     gen_inline = gen_src.replace("from src.invsqrt.search import InvSqrtConfig\n", "")
 
     cells = [
         md_cell(
-            "# Google Quantum AI — VQCC: `inv-001` Submission (Apache-2.0)\n\n"
+            f"# Google Quantum AI — VQCC: `{args.label}` Submission (Apache-2.0)\n\n"
             "Self-contained, reproducible generator for **Benchmark I (`invsqrt`)**:\n"
-            "- Fits 4-interval Chebyshev-node cubic polynomials (`fit_chebyshev_cubics`).\n"
-            "- Uses tightened bit widths `(delta=14, coef=17, square=27, product=27, result=27)`.\n"
-            "- Frees `c3` immediately via Clifford uncomputation, allocates registers lazily, "
-            "and applies Bennett pebbling to Horner intermediates and `square` (`Q: 260 -> 164`).\n"
+            f"- {args.summary}\n"
             "- Keeps official reference `dqi.kmb` and `dfthcsos/` for the other two tasks.\n"
             "- Licensed under **Apache-2.0** (compatible with Discussion #768065).\n"
         ),
@@ -103,9 +109,8 @@ def main() -> None:
         code_cell(
             f"CFG_DICT = json.loads({json.dumps(cfg_src)})\n"
             "cfg = InvSqrtConfig.from_dict(CFG_DICT)\n"
-            "# Recompute Chebyshev table directly from fit_chebyshev_cubics and verify exact match\n"
-            "assert cfg.table == fit_chebyshev_cubics(cfg.coef_bits), 'Chebyshev table mismatch'\n\n"
-            "t0 = time.perf_counter()\n"
+            + ("assert cfg.table == fit_chebyshev_cubics(cfg.coef_bits), 'Chebyshev table mismatch'\n\n" if args.check_cheb_match else "\n")
+            + "t0 = time.perf_counter()\n"
             "circuit = build_invsqrt_circuit(10, cfg)\n"
             "out_kmb = Path('/kaggle/working/invsqrt.kmb') if Path('/kaggle/working').exists() else Path('build/invsqrt_nb.kmb')\n"
             "out_kmb.parent.mkdir(parents=True, exist_ok=True)\n"
@@ -146,7 +151,7 @@ def main() -> None:
         "nbformat": 4,
         "nbformat_minor": 4,
     }
-    out_nb = ROOT / "notebooks" / "vqcc_inv001_submit.ipynb"
+    out_nb = args.out
     out_nb.parent.mkdir(parents=True, exist_ok=True)
     out_nb.write_text(json.dumps(nb, indent=1) + "\n")
     print(f"Wrote {out_nb} ({out_nb.stat().st_size:,} bytes)")

@@ -157,8 +157,9 @@ def _multiply_m(builder: km.CircuitBuilder, inverse: bool, x: km.array, square: 
             _add_row(builder, inverse, x[i], terms, z, scratch)
 
 
-def _correct(builder: km.CircuitBuilder, inverse: bool, z: km.array) -> None:
-    constant = (3 << (len(z) - 2)) + 1
+def _correct(builder: km.CircuitBuilder, inverse: bool, z: km.array, bias_z: int = 0) -> None:
+    """Computes `z := (3 << wz) - z - bias_z` (mod 2^(wz+2)) in two's complement (supports signed `bias_z`)."""
+    constant = ((3 << (len(z) - 2)) + 1 - bias_z) % (1 << len(z))
     if inverse:
         builder.isub(constant, target=z)
         builder.x(z)
@@ -317,6 +318,8 @@ def build_invsqrt_circuit(n_p: int, cfg: InvSqrtConfig) -> km.Circuit:
         builder.free(scratch)
         scratch = builder.alloc_qubits(cfg.square_bits)
     square = builder.alloc_qubits(cfg.square_bits)
+    if cfg.bias_sq:
+        builder.gf2_iadd(cfg.bias_sq, target=square)
     _square(builder, False, y0, square, scratch)
 
     if cfg.lazy_alloc:
@@ -330,15 +333,19 @@ def build_invsqrt_circuit(n_p: int, cfg: InvSqrtConfig) -> km.Circuit:
             builder.free(scratch)
             scratch = builder.alloc_qubits(cfg.square_bits)
         _square(builder, True, y0, square, scratch)
+        if cfg.bias_sq:
+            builder.gf2_iadd(cfg.bias_sq, target=square)
         builder.free(square)
         square = None  # type: ignore[assignment]
 
-    _correct(builder, False, z)
+    _correct(builder, False, z, cfg.bias_z)
 
     if cfg.lazy_alloc:
         builder.free(scratch)
         scratch = builder.alloc_qubits(cfg.result_bits + 1)
     p = builder.alloc_qubits(cfg.result_bits + 1)
+    if cfg.bias_p:
+        builder.gf2_iadd(cfg.bias_p, target=p)
     _multiply_y0(builder, False, y0, z, p, scratch)
 
     # Free `scratch` before allocating the top `n_p` qubits of `y1` (zero overlap!).
@@ -357,15 +364,19 @@ def build_invsqrt_circuit(n_p: int, cfg: InvSqrtConfig) -> km.Circuit:
         scratch = builder.alloc_qubits(cfg.result_bits + 1)
 
     _multiply_y0(builder, True, y0, z, p, scratch)
+    if cfg.bias_p:
+        builder.gf2_iadd(cfg.bias_p, target=p)
     builder.free(p)
 
-    _correct(builder, True, z)
+    _correct(builder, True, z, cfg.bias_z)
 
     if cfg.pebble_square:
         if cfg.lazy_alloc:
             builder.free(scratch)
             scratch = builder.alloc_qubits(cfg.square_bits)
         square = builder.alloc_qubits(cfg.square_bits)
+        if cfg.bias_sq:
+            builder.gf2_iadd(cfg.bias_sq, target=square)
         _square(builder, False, y0, square, scratch)
 
     if cfg.lazy_alloc:
@@ -378,6 +389,8 @@ def build_invsqrt_circuit(n_p: int, cfg: InvSqrtConfig) -> km.Circuit:
         builder.free(scratch)
         scratch = builder.alloc_qubits(cfg.square_bits)
     _square(builder, True, y0, square, scratch)
+    if cfg.bias_sq:
+        builder.gf2_iadd(cfg.bias_sq, target=square)
     builder.free(square)
 
     if cfg.lazy_alloc:

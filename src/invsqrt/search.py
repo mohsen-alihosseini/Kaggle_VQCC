@@ -47,6 +47,10 @@ class InvSqrtConfig:
     lazy_alloc: bool = False
     pebble_square: bool = False
     pebble_horner: bool = False
+    # Zero-Toffoli Clifford rounding-bias constants added to clean registers before accumulation.
+    bias_sq: int = 0
+    bias_z: int = 0
+    bias_p: int = 0
 
     def coefficient_table(self) -> list[list[int]]:
         if self.table is not None:
@@ -163,23 +167,28 @@ def max_relative_error_fast(
     y0 = mult
 
     y = {k: bit(y0, wc - k) for k in range(1, wc + 1)}
-    square = np.zeros_like(x_norm_unique)
+    square = np.full_like(x_norm_unique, cfg.bias_sq)
     for k in range(1, wc + 1):
         if 2 * k <= wsq:
             square += y[k] << (wsq - 2 * k)
         for l in range(k + 1, wc + 1):
             if k + l - 1 <= wsq:
                 square += (y[k] & y[l]) << (wsq - (k + l - 1))
+    if int(square.max()) >= (1 << wsq):
+        return None
 
     m_rows = [(bit(x_norm_unique, i), i - width + 2) for i in range(width)]
     z = product(m_rows, square, wz, wsq, wz + 2)
     if z is None:
         return None
-    correction = (3 << wz) - z
-    if int(correction.min()) < 0:
+    correction = (3 << wz) - z - cfg.bias_z
+    if int(correction.min()) < 0 or int(correction.max()) >= (1 << (wz + 2)):
         return None
     p = product([(y[k], -k) for k in range(1, wc + 1)], correction, wp, wz, wp + 1)
     if p is None:
+        return None
+    p = p + cfg.bias_p
+    if int(p.max()) >= (1 << (wp + 1)):
         return None
 
     # Compare p / 2^(wp + 1) against 1 / sqrt(M)
