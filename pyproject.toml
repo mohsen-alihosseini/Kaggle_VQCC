@@ -1,0 +1,20 @@
+[project]
+name = "kaggle-vqcc"
+version = "0.1.0"
+description = "Apache-2.0 reproducible circuit generators for Google Quantum AI VQCC on Kaggle"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "kickmix",
+    "qualtran",
+    "numpy",
+    "scipy",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "kaggle"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

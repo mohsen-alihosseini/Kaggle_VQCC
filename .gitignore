@@ -1,0 +1,26 @@
+# Python / environments
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Downloaded competition data & local scratch
+data/
+build/
+tmp/
+submissions/*.zip
+
+# Never commit compiled circuit binaries or raw dumps (see Discussion #768065).
+# All submitted .kmx/.kmb files must be deterministically generated from source code.
+*.kmb
+*.kmx
+
+# Kaggle credentials
+kaggle.json
+.env
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
