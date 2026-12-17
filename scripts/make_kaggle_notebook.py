@@ -26,9 +26,15 @@ def code_cell(code: str) -> dict:
     }
 
 
+def strip_main_guard(src: str) -> str:
+    marker = 'if __name__ == "__main__":'
+    idx = src.find(marker)
+    return src[:idx].rstrip() + "\n" if idx != -1 else src
+
+
 def main() -> None:
-    search_src = (ROOT / "src" / "invsqrt" / "search.py").read_text()
-    gen_src = (ROOT / "src" / "invsqrt" / "generator.py").read_text()
+    search_src = strip_main_guard((ROOT / "src" / "invsqrt" / "search.py").read_text())
+    gen_src = strip_main_guard((ROOT / "src" / "invsqrt" / "generator.py").read_text())
     cfg_src = (ROOT / "src" / "invsqrt" / "best_inv001.json").read_text().strip()
 
     # Keep notebook imports self-contained (strip `from src.invsqrt.search import InvSqrtConfig`)
@@ -48,13 +54,24 @@ def main() -> None:
         code_cell(
             "import json, os, shutil, sys, time, zipfile\n"
             "from pathlib import Path\n\n"
-            "DATA_DIR = Path('/kaggle/input/google-verifiable-quantum-circuit-compilation')\n"
-            "if not DATA_DIR.exists():\n"
-            "    DATA_DIR = Path('data')  # fallback for local execution\n"
-            "sys.path.insert(0, str(DATA_DIR / 'kickmix'))\n"
-            "sys.path.insert(0, str(DATA_DIR / 'verifiers'))\n\n"
-            "import kickmix as km\n"
-            "print('DATA_DIR:', DATA_DIR, '| kickmix loaded OK')\n"
+            "candidates = [\n"
+            "    Path('/kaggle/input/google-verifiable-quantum-circuit-compilation'),\n"
+            "    Path('/kaggle/input/competitions/google-verifiable-quantum-circuit-compilation'),\n"
+            "    Path('data'),\n"
+            "]\n"
+            "DATA_DIR = next((p for p in candidates if (p / 'sample_submission').is_dir()), None)\n"
+            "if DATA_DIR is None and Path('/kaggle/input').is_dir():\n"
+            "    hits = sorted(Path('/kaggle/input').glob('**/sample_submission'))\n"
+            "    if hits:\n"
+            "        DATA_DIR = hits[0].parent\n"
+            "assert DATA_DIR is not None, f'Competition data not found. /kaggle/input contents: {list(Path(\"/kaggle/input\").glob(\"*\")) if Path(\"/kaggle/input\").is_dir() else []}'\n"
+            "sys.path.insert(0, str(DATA_DIR / 'verifiers'))\n"
+            "try:\n"
+            "    import kickmix as km\n"
+            "except ImportError:\n"
+            "    sys.path.insert(0, str(DATA_DIR / 'kickmix'))\n"
+            "    import kickmix as km\n"
+            "print('DATA_DIR:', DATA_DIR, '| kickmix:', getattr(km, '__file__', 'ok'))\n"
         ),
         code_cell(search_src),
         code_cell(gen_inline),
