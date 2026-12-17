@@ -37,3 +37,4 @@ Fill these in once you run the official reference generators locally:
 |---|---|---|---|---|---:|---:|---|
 | `sub-000` | — | `inv-000` | `dqi-000` | `dft-000` | — | — | Yes |
 | `sub-001` | 2026-12-18 | `inv-001` | `dqi-000` | `dft-000` | ~1.085× est. | Pending | Yes (v3, SHA `4b2b84d0…7236`) |
+| `sub-002` | 2026-12-18 | `inv-002` | `dqi-000` | `dft-000` | ~1.111× est. | Pending | Yes (v4, SHA `1258c7d2…f3d8`) |
