@@ -38,16 +38,41 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=ROOT / "src" / "invsqrt" / "best_inv002.json")
     parser.add_argument("--out", type=Path, default=ROOT / "notebooks" / "vqcc_inv002_submit.ipynb")
     parser.add_argument("--label", type=str, default="inv-002")
+    parser.add_argument("--mode", choices=("nr", "qrom-horner"), default="nr")
     parser.add_argument("--summary", type=str, default="Chebyshev cubics + zero-Toffoli rounding bias + tight widths + pebbling.")
     parser.add_argument("--check-cheb-match", action="store_true")
     args = parser.parse_args()
 
-    search_src = strip_main_guard((ROOT / "src" / "invsqrt" / "search.py").read_text())
-    gen_src = strip_main_guard((ROOT / "src" / "invsqrt" / "generator.py").read_text())
     cfg_src = args.config.read_text().strip()
-
-    # Keep notebook imports self-contained (strip `from src.invsqrt.search import InvSqrtConfig`)
-    gen_inline = gen_src.replace("from src.invsqrt.search import InvSqrtConfig\n", "")
+    if args.mode == "nr":
+        src_cells = [
+            code_cell(strip_main_guard((ROOT / "src" / "invsqrt" / "search.py").read_text())),
+            code_cell(
+                strip_main_guard((ROOT / "src" / "invsqrt" / "generator.py").read_text()).replace(
+                    "from src.invsqrt.search import InvSqrtConfig\n", ""
+                )
+            ),
+        ]
+        build_snippet = (
+            f"CFG_DICT = json.loads({json.dumps(cfg_src)})\n"
+            "cfg = InvSqrtConfig.from_dict(CFG_DICT)\n"
+            + ("assert cfg.table == fit_chebyshev_cubics(cfg.coef_bits), 'Chebyshev table mismatch'\n\n" if args.check_cheb_match else "\n")
+            + "t0 = time.perf_counter()\n"
+            "circuit = build_invsqrt_circuit(10, cfg)\n"
+        )
+    else:
+        poly_src = strip_main_guard((ROOT / "src" / "invsqrt" / "qrom_poly.py").read_text())
+        horner_src = strip_main_guard((ROOT / "src" / "invsqrt" / "qrom_horner.py").read_text()).replace(
+            "from src.invsqrt.qrom_poly import _barrel_normalize, _barrel_shift_left, _cuccaro_iadd, _cuccaro_isub\n",
+            "",
+        )
+        src_cells = [code_cell(poly_src), code_cell(horner_src)]
+        build_snippet = (
+            f"CFG_DICT = json.loads({json.dumps(cfg_src)})\n"
+            "cfg = QromHornerConfig(**CFG_DICT)\n"
+            "t0 = time.perf_counter()\n"
+            "circuit = build_qrom_horner_circuit(10, cfg)\n"
+        )
 
     cells = [
         md_cell(
@@ -104,15 +129,10 @@ def main() -> None:
             "km = _load_kickmix()\n"
             "print('DATA_DIR:', DATA_DIR, '| python:', sys.version.split()[0], '| kickmix:', getattr(km, '__file__', 'ok'))\n"
         ),
-        code_cell(search_src),
-        code_cell(gen_inline),
+        *src_cells,
         code_cell(
-            f"CFG_DICT = json.loads({json.dumps(cfg_src)})\n"
-            "cfg = InvSqrtConfig.from_dict(CFG_DICT)\n"
-            + ("assert cfg.table == fit_chebyshev_cubics(cfg.coef_bits), 'Chebyshev table mismatch'\n\n" if args.check_cheb_match else "\n")
-            + "t0 = time.perf_counter()\n"
-            "circuit = build_invsqrt_circuit(10, cfg)\n"
-            "out_kmb = Path('/kaggle/working/invsqrt.kmb') if Path('/kaggle/working').exists() else Path('build/invsqrt_nb.kmb')\n"
+            build_snippet
+            + "out_kmb = Path('/kaggle/working/invsqrt.kmb') if Path('/kaggle/working').exists() else Path('build/invsqrt_nb.kmb')\n"
             "out_kmb.parent.mkdir(parents=True, exist_ok=True)\n"
             "circuit.to_file(str(out_kmb), format='kmb')\n"
             "st = circuit.operation_statistics()\n"

@@ -1,0 +1,13 @@
+{
+  "frac_bits": 6,
+  "w0": 28,
+  "w1": 22,
+  "w2": 14,
+  "d1_bits": 14,
+  "d2_bits": 12,
+  "pebble_r1": false,
+  "use_cuccaro": true,
+  "dyadic": false,
+  "bias_c1": 0,
+  "bias_c0": 1
+}
