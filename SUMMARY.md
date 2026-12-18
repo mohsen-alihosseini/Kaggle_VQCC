@@ -19,7 +19,8 @@ All work here currently focuses on **Benchmark I (`invsqrt` — Fusion Energy)**
 | `inv-000` | Official Newton–Raphson reference | 260 | 7,735 | 7,971.6 | ~2,076,650 | 1.00× | Matches sample SHA-256 |
 | `inv-001` | Chebyshev cubics + tight widths + early `c3` free + pebbling | 164 | 9,653 | 9,906.4 | 1,624,656 | 1.28× | Full 3.13M `PASS` · LB **`1.08528`** |
 | `inv-002` | + Horner offsets + `bias_sq=1` + signed `bias_z=-14` + `(11,16,27,28,28)` | 166 | 8,833 | 9,098.1 | 1,510,285 | 1.37× | Full 3.13M `PASS` · LB **`1.11201`** |
-| **`inv-003`** | **From-scratch QROM piecewise-quadratic Horner + 4-bit barrel shifter + Cuccaro adder** | **104** | **4,442** | **4,692.7** | **488,040** | **4.25×** | **Full 3.13M `PASS` · Kaggle v5 (`Pending`, est. `~1.620`)** |
+| `inv-003` | From-scratch QROM piecewise-quadratic Horner + 4-bit barrel shifter + Cuccaro adder | 104 | 4,442 | 4,692.7 | 488,040 | 4.25× | Full 3.13M `PASS` · Kaggle v5 (`Pending`, est. `~1.620`) |
+| **`inv-004`** | **Dyadic `[1,2)` QROM Horner (`fb=7`) + growing-width mul + Cuccaro `r1-=tmp` + per-interval `c0`** | **84** | **3,338** | **3,794.7** | **318,754** | **6.51×** | **Full 3.13M `PASS` · Kaggle v6 (`Pending`, est. `~1.868`)** |
 
 ### Key Ideas Behind the Gains
 1. **Scale-invariant fixed-point search (`src/invsqrt/search.py`):** After normalizing $x$ by leading zero pairs, relative error depends only on the `2,350,089` unique normalized values `x_norm`, letting us screen thousands of bit-width configs in seconds.
@@ -32,7 +33,8 @@ All work here currently focuses on **Benchmark I (`invsqrt` — Fusion Energy)**
    - Folded downward-truncation offsets into the Horner polynomial coefficients and initialized `square` with `bias_sq = 1` via free Clifford `X` gates.
    - Because Newton–Raphson's error (`−1.5 · err_y0²`) is strictly negative, folded a **signed** `bias_z = -14` directly into `_correct`'s two's-complement constant `(3 << wz) + 1 - bias_z` (**0 extra gates, 0 extra qubits**). This acts as a multiplicative relative-error shift, shrinking `wc` from `17 → 16` and `d` from `14 → 11` and cutting Toffolis by `−820` vs. `inv-001`.
 4. **From-scratch QROM piecewise-quadratic Horner (`src/invsqrt/qrom_horner.py`):** Replaced Newton–Raphson entirely with 192 Chebyshev-quadratic intervals on `[1, 4)` (`fb = 6`), a 4-qubit binary barrel shifter (replacing 10 unary flags), skip-zero `unary_iteration` QROM loads, and a Cuccaro low-ancilla ripple-carry adder — dropping to `Q = 104`, `T = 4,442`, **`488,040` (`4.25×` vs. reference)**.
-5. **Zero-upload Kaggle pipeline (`scripts/make_kaggle_notebook.py`):** Builds a self-contained Jupyter notebook that loads Kaggle's official `kickmix.so`, regenerates `invsqrt.kmb` with identical SHA-256 across Python 3.12 (local) and Python 3.13 (Kaggle), verifies it, and bundles `submission.zip` directly with `/kaggle/input/.../sample_submission/` (`dqi.kmb` + `dfthcsos/`).
+5. **Dyadic `[1, 2)` QROM Horner + growing-width multiply (`src/invsqrt/dyadic_horner.py`):** Normalized `x` to `M ∈ [1, 2)` with a 5-qubit binary barrel shifter (`e = 2s + parity`, folding `1/√2` into the `parity=0` table for 256 zero-waste entries at `fb = 7`), separated `c0` phasing from `p1`, accumulated `p1` and `tmp = d·c2` in reverse order (`m = dm..1`) so every `iadd` stays narrow, used Cuccaro on `r1 -= tmp` (`1` carry ancilla instead of `19`), enabled measurement-based `del_lookup`, and centered each interval's `c0` offset exactly — hitting `Q = 84`, `T = 3,338`, **`318,754` (`6.51×` vs. reference)**.
+6. **Zero-upload Kaggle pipeline (`scripts/make_kaggle_notebook.py`):** Builds a self-contained Jupyter notebook that loads Kaggle's official `kickmix.so`, regenerates `invsqrt.kmb` with identical SHA-256 across Python 3.12 (local) and Python 3.13 (Kaggle), verifies it, and bundles `submission.zip` directly with `/kaggle/input/.../sample_submission/` (`dqi.kmb` + `dfthcsos/`).
 
 ## Quick Reproduce
 
