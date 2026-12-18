@@ -19,7 +19,7 @@ All work here currently focuses on **Benchmark I (`invsqrt` — Fusion Energy)**
 | `inv-000` | Official Newton–Raphson reference | 260 | 7,735 | 7,971.6 | ~2,076,650 | 1.00× | Matches sample SHA-256 |
 | `inv-001` | Chebyshev cubics + tight widths + early `c3` free + pebbling | 164 | 9,653 | 9,906.4 | 1,624,656 | 1.28× | Full 3.13M `PASS` · LB **`1.08528`** |
 | `inv-002` | + Horner offsets + `bias_sq=1` + signed `bias_z=-14` + `(11,16,27,28,28)` | 166 | 8,833 | 9,098.1 | 1,510,285 | 1.37× | Full 3.13M `PASS` · LB **`1.11201`** |
-| `inv-003` | From-scratch QROM piecewise-quadratic Horner + 4-bit barrel shifter + Cuccaro adder | 104 | 4,442 | 4,692.7 | 488,040 | 4.25× | Full 3.13M `PASS` · Kaggle v5 (`Pending`, est. `~1.620`) |
+| `inv-003` | From-scratch QROM piecewise-quadratic Horner + 4-bit barrel shifter + Cuccaro adder | 104 | 4,442 | 4,692.7 | 488,040 | 4.25× | Full 3.13M `PASS` · LB **`1.62048`** |
 | **`inv-004`** | **Dyadic `[1,2)` QROM Horner (`fb=7`) + growing-width mul + Cuccaro `r1-=tmp` + per-interval `c0`** | **84** | **3,338** | **3,794.7** | **318,754** | **6.51×** | **Full 3.13M `PASS` · Kaggle v6 (`Pending`, est. `~1.868`)** |
 
 ### Key Ideas Behind the Gains
