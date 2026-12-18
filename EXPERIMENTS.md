@@ -18,7 +18,8 @@ Fill these in once you run the official reference generators locally:
 | `inv-000` | 2026-12-17 | `73ea124` | Official reference baseline (`nr_reference_circuit.py`) | 260 | 7,735 | 1 (+37 rots) | 2,072,623 | 1.00× | 65k PASS | SHA-256 matches `sample_submission/invsqrt.kmb`; max rel err `2^-25.07` |
 | `inv-001` | 2026-12-17 | `b0c7aea` | Cheb cubics + `(14,17,27,27,27)` + free `c3` + lazy alloc + pebble `horner` & `square` | 164 | 9,653 | 1 (+35 rots) | 1,624,656 | 1.28× | Full 3.13M PASS | 35.2s; deterministic; worst err `95.2%` tol at `x=908713` |
 | `inv-002` | 2026-12-18 | `a79cbca` | Cheb + Horner offsets + `bias_sq=1` + signed `bias_z=-14` in `_correct` + `(11,16,27,28,28)` | 166 | 8,833 | 1 (+36 rots) | 1,510,285 | 1.37× | Full 3.13M PASS | 34.9s; SHA `1258c7d2…f3d8`; worst err `97.8%` tol at `x=1138682` |
-| `inv-003` | 2026-12-18 | HEAD | From-scratch QROM piecewise-quadratic Horner (`fb=6`, `w=(28,22,14)`, `d2=12`, 4-bit barrel shifter, Cuccaro adder, skip-zero unary lookup) | 104 | 4,442 | 1 (+35 rots) | 488,040 | 4.25× | Full 3.13M PASS | 19.6s; SHA `da2eccbe…ea2b`; worst err `94.4%` tol at `x=1077063` |
+| `inv-003` | 2026-12-18 | `3ab2e3a` | From-scratch QROM piecewise-quadratic Horner (`fb=6`, `w=(28,22,14)`, `d2=12`, 4-bit barrel shifter, Cuccaro adder, skip-zero unary lookup) | 104 | 4,442 | 1 (+35 rots) | 488,040 | 4.25× | Full 3.13M PASS | 19.6s; SHA `da2eccbe…ea2b`; worst err `94.4%` tol at `x=1077063` |
+| `inv-004` | 2026-12-18 | HEAD | Dyadic `[1,2)` QROM Horner (`fb=7`, 256 entries, `w0=27,wp=28,w1=20,w2=11,d2=10`, 5-bit barrel shifter, separate `c0`, growing-width mul, Cuccaro `r1-=tmp`, `del_lookup`, per-interval `c0` centering) | 84 | 3,338 | 1 (+64 rots) | 318,754 | 6.51× | Full 3.13M PASS | 21.6s; SHA `25b2a838…8e5b`; worst err `82.9%` tol at `x=2342910` |
 
 ## `dqi` Experiments (`cost = R(eps_plus) * Q^2 * T`)
 

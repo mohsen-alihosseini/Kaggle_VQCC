@@ -38,7 +38,7 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=ROOT / "src" / "invsqrt" / "best_inv002.json")
     parser.add_argument("--out", type=Path, default=ROOT / "notebooks" / "vqcc_inv002_submit.ipynb")
     parser.add_argument("--label", type=str, default="inv-002")
-    parser.add_argument("--mode", choices=("nr", "qrom-horner"), default="nr")
+    parser.add_argument("--mode", choices=("nr", "qrom-horner", "dyadic-horner"), default="nr")
     parser.add_argument("--summary", type=str, default="Chebyshev cubics + zero-Toffoli rounding bias + tight widths + pebbling.")
     parser.add_argument("--check-cheb-match", action="store_true")
     args = parser.parse_args()
@@ -60,7 +60,7 @@ def main() -> None:
             + "t0 = time.perf_counter()\n"
             "circuit = build_invsqrt_circuit(10, cfg)\n"
         )
-    else:
+    elif args.mode == "qrom-horner":
         poly_src = strip_main_guard((ROOT / "src" / "invsqrt" / "qrom_poly.py").read_text())
         horner_src = strip_main_guard((ROOT / "src" / "invsqrt" / "qrom_horner.py").read_text()).replace(
             "from src.invsqrt.qrom_poly import _barrel_normalize, _barrel_shift_left, _cuccaro_iadd, _cuccaro_isub\n",
@@ -72,6 +72,25 @@ def main() -> None:
             "cfg = QromHornerConfig(**CFG_DICT)\n"
             "t0 = time.perf_counter()\n"
             "circuit = build_qrom_horner_circuit(10, cfg)\n"
+        )
+    else:
+        poly_src = strip_main_guard((ROOT / "src" / "invsqrt" / "qrom_poly.py").read_text())
+        dq_src = strip_main_guard((ROOT / "src" / "invsqrt" / "dyadic_qrom.py").read_text()).replace(
+            "from src.invsqrt.qrom_poly import _barrel_shift_left\n", ""
+        )
+        dh_src = (
+            strip_main_guard((ROOT / "src" / "invsqrt" / "dyadic_horner.py").read_text())
+            .replace("from src.invsqrt.dyadic_qrom import _dyadic_barrel_normalize, normalize_dyadic_unique\n", "")
+            .replace("from src.invsqrt.qrom_poly import _barrel_shift_left, _cuccaro_iadd, _cuccaro_isub\n", "")
+        )
+        src_cells = [code_cell(poly_src), code_cell(dq_src), code_cell(dh_src)]
+        build_snippet = (
+            f"CFG_DICT = json.loads({json.dumps(cfg_src)})\n"
+            "if CFG_DICT.get('c0_offsets') is not None:\n"
+            "    CFG_DICT['c0_offsets'] = tuple(int(v) for v in CFG_DICT['c0_offsets'])\n"
+            "cfg = DyadicHornerConfig(**CFG_DICT)\n"
+            "t0 = time.perf_counter()\n"
+            "circuit = build_dyadic_horner_circuit(10, cfg)\n"
         )
 
     cells = [
