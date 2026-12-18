@@ -7,7 +7,7 @@ The competition evaluates compressed, fault-tolerant quantum subroutines across 
 
 $$\text{Score} = \left(\prod_{b=1}^{3} \frac{\text{cost}_b^{\text{ref}}}{\text{cost}_b}\right)^{1/3}$$
 
-All work here currently focuses on **Benchmark I (`invsqrt` — Fusion Energy)**:
+All initial scratch work focused on **Benchmark I (`invsqrt` — Fusion Energy)** (`sub-001`–`sub-004`), before establishing a full three-task **clean from-source Apache-2.0 baseline** (`sub-005`) rebuilt from [syed3000/vqcc-own-circuit-portfolio](https://www.kaggle.com/datasets/syed3000/vqcc-own-circuit-portfolio) v17 (original builder: **Syed Asad Ali**; see [NOTICE](NOTICE) and [LICENSE](LICENSE)):
 - **Task:** For every integer $x \in [1, 3\,133\,452]$ (22 qubits), apply the phase $\exp(2\pi i / \sqrt{x})$ with relative error strictly below $2^{-24}$, restore `x`, and return all scratch qubits to $|0\rangle$.
 - **Cost (lower is better):** $Q \times (\text{Toffolis} + T / 4)$, where $Q$ is peak qubit count and $T$ includes `Z_POW` rotation synthesis cost (`0.56 log₂(1/ε) + 5.3` T gates each).
 - **Reproducibility (Discussion #768065):** Every submitted `.kmb` / `.kmx` circuit is deterministically generated from Apache-2.0 Python source code, accompanied by the exact search scripts that discovered any tuned parameters.
@@ -21,6 +21,7 @@ All work here currently focuses on **Benchmark I (`invsqrt` — Fusion Energy)**
 | `inv-002` | + Horner offsets + `bias_sq=1` + signed `bias_z=-14` + `(11,16,27,28,28)` | 166 | 8,833 | 9,098.1 | 1,510,285 | 1.37× | Full 3.13M `PASS` · LB **`1.11201`** |
 | `inv-003` | From-scratch QROM piecewise-quadratic Horner + 4-bit barrel shifter + Cuccaro adder | 104 | 4,442 | 4,692.7 | 488,040 | 4.25× | Full 3.13M `PASS` · LB **`1.62048`** |
 | **`inv-004`** | **Dyadic `[1,2)` QROM Horner (`fb=7`) + growing-width mul + Cuccaro `r1-=tmp` + per-interval `c0`** | **84** | **3,338** | **3,794.7** | **318,754** | **6.51×** | **Full 3.13M `PASS` · LB `1.86771`** |
+| **`inv-v17`** | **From-source rebuild of `syed3000/vqcc-own-circuit-portfolio` v17 (Apache-2.0, Syed Asad Ali)** | **43** | **1,436.1** | **1,684.6** | **72,439.3** | **28.67×** | **65k `PASS` · exact SHA `70fe5f79…7692` (`sub-005` Pending)** |
 
 ### Key Ideas Behind the Gains
 1. **Scale-invariant fixed-point search (`src/invsqrt/search.py`):** After normalizing $x$ by leading zero pairs, relative error depends only on the `2,350,089` unique normalized values `x_norm`, letting us screen thousands of bit-width configs in seconds.
@@ -35,6 +36,8 @@ All work here currently focuses on **Benchmark I (`invsqrt` — Fusion Energy)**
 4. **From-scratch QROM piecewise-quadratic Horner (`src/invsqrt/qrom_horner.py`):** Replaced Newton–Raphson entirely with 192 Chebyshev-quadratic intervals on `[1, 4)` (`fb = 6`), a 4-qubit binary barrel shifter (replacing 10 unary flags), skip-zero `unary_iteration` QROM loads, and a Cuccaro low-ancilla ripple-carry adder — dropping to `Q = 104`, `T = 4,442`, **`488,040` (`4.25×` vs. reference)**.
 5. **Dyadic `[1, 2)` QROM Horner + growing-width multiply (`src/invsqrt/dyadic_horner.py`):** Normalized `x` to `M ∈ [1, 2)` with a 5-qubit binary barrel shifter (`e = 2s + parity`, folding `1/√2` into the `parity=0` table for 256 zero-waste entries at `fb = 7`), separated `c0` phasing from `p1`, accumulated `p1` and `tmp = d·c2` in reverse order (`m = dm..1`) so every `iadd` stays narrow, used Cuccaro on `r1 -= tmp` (`1` carry ancilla instead of `19`), enabled measurement-based `del_lookup`, and centered each interval's `c0` offset exactly — hitting `Q = 84`, `T = 3,338`, **`318,754` (`6.51×` vs. reference)**.
 6. **Zero-upload Kaggle pipeline (`scripts/make_kaggle_notebook.py`):** Builds a self-contained Jupyter notebook that loads Kaggle's official `kickmix.so`, regenerates `invsqrt.kmb` with identical SHA-256 across Python 3.12 (local) and Python 3.13 (Kaggle), verifies it, and bundles `submission.zip` directly with `/kaggle/input/.../sample_submission/` (`dqi.kmb` + `dfthcsos/`).
+
+7. **Full 3-task clean from-source Kaggle baseline (`scripts/make_v17_notebook.py`):** Rebuilds `dfthcsos` (`15` `angle_k_*.kmb` loaders, `11s`), `dqi` (`D70 Lane B v2`, `Q=890`, `828.8 MB`, `486s`, SHA `fc2564c6…83c5`), and `invsqrt` (`Q=43`, `302.4 KB`, `803.5s`, exact upstream SHA `70fe5f79…7692`) directly from the unpacked Apache-2.0 generators in `syed3000/vqcc-own-circuit-portfolio` v17 — working around Kaggle's dataset auto-extraction by re-packing `vendor/d70-source.zip`, `syed_source.zip`, and 7 auto-extracted `.json.gz` files while copying zero prebuilt `.kmb` binaries. Preserves `UPSTREAM_LICENSE` and `UPSTREAM_NOTICE` and submitted as **`sub-005`** (`vqcc-from-source-v17` v5, `scriptVersionId=384546872`, est. `~28.71` LB).
 
 ## Quick Reproduce
 
@@ -53,6 +56,9 @@ python scripts/make_kaggle_notebook.py --config src/invsqrt/best_inv002.json --o
 For detailed metrics, SHA-256 hashes, and submission tracking, see [EXPERIMENTS.md](EXPERIMENTS.md). For setup and Discussion #768065 compliance checks, see [README.md](README.md).
 
 ## Roadmap
-- **`inv-003`:** Replace the 3-step cubic Horner stage with a QROM lookup (`kickmix` `init_lookup` / `del_lookup`) + Newton–Raphson or piecewise linear interpolation.
-- **Full verification:** Run the official verifier with `--shots-per-x 64` (200M shots) on final candidates and regenerate `dqi` / `dfthcsos` via official reference scripts before final submission.
-- **Other benchmarks / teaming:** Explore `dfthcsos` and `dqi`, and optionally merge with specialists before **Jan 13, 2027** (final deadline **Jan 20, 2027**).
+- **Track `sub-005` Public LB:** Confirm the ~28.71 LB score once Kaggle finishes scoring `vqcc-from-source-v17` v5.
+- **Improve 1 high-leverage task on top of v17:**
+  - `dfthcsos` (`11.38× → 13.75×`, +20.9% room; fast ~10s local NumPy/SciPy iteration on `submission.npz` weights / angle-table rank).
+  - `dqi` (`72.6× → 80.13×`, +10.4% room; verify 0-fail-shot robustness across multiple unseen salts).
+  - `invsqrt` (`28.67× → 34.57×`, +20.6% room; squeezing `Q=43 → 36`).
+- **Full verification & compliance:** Keep `LICENSE` and `NOTICE` (crediting Syed Asad Ali first) in every derivative artifact, verify all final circuits are generated cleanly from source, and finalize before **Jan 13, 2027** (entry/merger) / **Jan 20, 2027** (final submission).
