@@ -1,0 +1,24 @@
+VQCC own-circuit portfolio — Upstream Attribution Notice
+========================================================
+
+Original builder / upstream notice (preserved verbatim per Apache-2.0, Section 4(d)):
+
+  VQCC own-circuit portfolio
+  Copyright 2026 Syed Asad Ali. Licensed under the Apache License, Version 2.0.
+
+  Credits: Syed Asad Ali, working with a team of AI agents (GPT-6 Astra Pro, Gemini 4 Argon,
+  Fable 5.2, Mythos 5.2 and Opus 5.5), with Claude Science supporting the research.
+
+  Lineage notice (Apache-2.0, Section 4(d): this NOTICE must be carried by every redistribution):
+  - The inverse-square-root generator, the DQI decoder generator (v12 and later), the chemistry
+    loader compiler, and all circuits built from them are the original work of Syed Asad Ali
+    (Kaggle: syed3000; dataset syed3000/vqcc-own-circuit-portfolio).
+  - Any redistribution of these files, or of works derived from them at any number of steps
+    removed (a fork of a fork of a fork, however many levels down), must include this NOTICE (or
+    its full attribution text) in a readable place, and must name "Syed Asad Ali" as the original
+    builder in its credit or lineage line, before any later contributors.
+  - Improvements by others are welcome; please credit them after the original builder.
+
+Lineage / credits for this repository:
+  Original builder (v17 from-source generators): Syed Asad Ali (Kaggle: syed3000)
+  Later contributor (wrapper, verification, & own original inv-001..inv-004): Mohsen Alihosseini (Kaggle: mohsenavr)
