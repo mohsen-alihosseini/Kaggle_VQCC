@@ -1,0 +1,20 @@
+{
+  "id": "mohsenavr/vqcc-circuit-toolkit-inspect-price-diff",
+  "title": "VQCC circuit toolkit: inspect, price, diff",
+  "code_file": "vqcc-circuit-toolkit-inspect-price-diff.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "kernel_sources": [
+    "manwithacat/the-real-150k-was-the-friends-we-made",
+    "anazemcev/q26z-alder19"
+  ],
+  "competition_sources": [
+    "google-verifiable-quantum-circuit-compilation"
+  ],
+  "model_sources": []
+}
