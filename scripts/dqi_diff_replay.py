@@ -56,7 +56,8 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def circuits(roots, kmbs):
+def circuits(roots, kmbs, loose=False):
+    """submission.zip members under roots; with `loose`, also every plain dqi*.kmb over 100 MB (datasets)."""
     for root in roots:
         for z in sorted(Path(root).rglob('submission.zip')):
             if not zipfile.is_zipfile(z):
@@ -67,6 +68,10 @@ def circuits(roots, kmbs):
                 tmp = Path(tempfile.mkdtemp(dir='/kaggle/working' if Path('/kaggle/working').exists() else None))
                 arc.extract('dqi.kmb', tmp)
             yield str(z.parent.name), tmp / 'dqi.kmb', True
+        if loose:
+            for k in sorted(Path(root).rglob('*.kmb')):
+                if k.name.startswith('dqi') and k.stat().st_size > 100_000_000:
+                    yield str(k.parent.relative_to(root)), k, False
     for k in kmbs:
         yield Path(k).stem, Path(k), False
 
@@ -78,12 +83,13 @@ def main():
     ap.add_argument('--kmb', nargs='*', default=[])
     ap.add_argument('--out', required=True)
     ap.add_argument('--workers', type=int, default=4)
+    ap.add_argument('--loose', action='store_true', help='also replay plain dqi*.kmb files found under --roots')
     a = ap.parse_args()
     fails = load_fails(a.fails)
     print(f'{len(fails)} failing inputs', flush=True)
     out = {'fails': [{k: f[k] for k in ('src', 'kind', 'weight', 'shot')} for f in fails], 'circuits': {}}
     seen = set()
-    for label, path, temp in circuits(a.roots, a.kmb):
+    for label, path, temp in circuits(a.roots, a.kmb, a.loose):
         t0 = time.time()
         digest = sha256(path)
         if digest in seen:
