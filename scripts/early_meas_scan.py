@@ -213,7 +213,7 @@ def main() -> None:
     print(f"greedy packing at Q={args.cap}: {len(used)} chains, ~{total:.3f} Toffolis/shot")
     if args.json:
         args.json.write_text(json.dumps(dict(candidates=cands, packed=used, intervals=intervals,
-                                             misses=near[:200]), indent=0, default=int))
+                                             misses=near), indent=0, default=int))
 
 
 if __name__ == "__main__":
