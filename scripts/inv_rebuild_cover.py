@@ -87,8 +87,9 @@ def main() -> None:
             self.cur = -1
 
         def integers(self, lo, hi, size=None, dtype=None):
-            if self.cur == self.one:
-                return np.full(size, np.uint64(0xFFFFFFFFFFFFFFFF) if hi > 2 else np.uint64(1), dtype=dtype)
+            # kmx_sim draws an HMR outcome as integers(0, 2**63) ^ (integers(0, 2) << 63): all ones needs 0 in the second
+            if self.cur == self.one and hi > 2:
+                return np.full(size, np.uint64(0xFFFFFFFFFFFFFFFF), dtype=dtype)
             return np.zeros(size, dtype=dtype)
     nq = st.nq
     live_m = np.zeros((n, nq), dtype=bool)
